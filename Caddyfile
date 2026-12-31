@@ -4,7 +4,7 @@
 	reverse_proxy radicale:5232
 }
 
-# The page, and Claude's connector
+# The page, and the connector for AI assistants
 app.{$SITE} {
 	encode
 	request_body {

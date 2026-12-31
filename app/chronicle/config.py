@@ -22,7 +22,7 @@ HOME_TZ = os.environ.get("HOME_TZ", "America/New_York")
 
 
 class UserError(Exception):
-    """A problem worth showing to the person or to Claude as it is."""
+    """A problem worth showing to the person or their assistant as it is."""
 
 
 class JsonFile:

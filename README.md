@@ -1,6 +1,6 @@
 # Chronicle
 
-One place for your reminders, calendar and notes, that you and Claude can both work in.
+One place for your reminders, calendar and notes, that you and your AI assistant can both work in.
 
 ![The plan: a week of events and to-dos](docs/plan.png)
 
@@ -13,9 +13,9 @@ It runs on a small server of your own, for one person. Your things stay where yo
 ## What it does
 
 - **Plan** shows the weeks ahead: events, to-dos, and anything you jot down for a day or a week. Things can be dragged to another day.
-- **Notes** opens any note to read or type in. It saves by itself, and if Claude changed the same note meanwhile, both changes are kept.
+- **Notes** opens any note to read or type in. It saves by itself, and if your assistant changed the same note meanwhile, both changes are kept.
 - **Search** looks through everything at once. A search can be saved as a view, which then shows in the sidebar.
-- **Claude** can do all of this too, just by being asked: "move my run to Saturday", "plan next week with me".
+- **Your assistant** (Claude, ChatGPT or another that supports MCP) can do all of this too, just by being asked: "move my run to Saturday", "plan next week with me".
 
 ![A note open beside the list of notes](docs/note.png)
 
@@ -63,7 +63,10 @@ It asks for your notes repository and time zone, installs Docker if needed, and 
 
 Any other calendar can be added to look at, but not change, with `./chronicle add-calendar "Name"` and its private iCal link.
 
-**5. Connect Claude.** In Claude's settings, under Connectors, add a custom connector with the address that ends in `/mcp`, and sign in with the page's password.
+**5. Connect your AI assistant** (optional). In its settings, add a custom connector or MCP server with the address that ends in `/mcp`, and sign in with the page's password.
+
+- **Claude, ChatGPT, and apps on your own computer** (such as Claude Code, Cursor or VS Code) are allowed from the start. Your plan has to include custom connectors.
+- **Any other assistant** has to be allowed first, so that nobody else can receive your sign-in. Find its OAuth callback address in its documentation, then run `./chronicle allow-app "Name" https://its/callback/address`.
 
 ## Everyday commands
 
@@ -76,7 +79,7 @@ Run these in the `chronicle` folder on the server:
 | `./chronicle logs` | Shows the server's recent messages, for when something goes wrong |
 | `./chronicle backup` | Backs up the reminders now (it also happens every 30 minutes) |
 | `./chronicle calendars` | Lists the connected calendars |
-| `./chronicle sign-out-everywhere` | Signs out Claude and all browsers |
+| `./chronicle sign-out-everywhere` | Signs out all assistants and browsers |
 
 Run `./chronicle help` for the rest.
 

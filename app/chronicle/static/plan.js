@@ -126,7 +126,7 @@ export function planScreen({el, api, act, toast, go, show, getState, taskRow, ev
           if (d.text.trim() !== d.old.trim()) await api('plan_text', {kind, date: day, text: d.text, old: d.old})
           delete drafts[key]
         } catch (e) {
-          // Changed elsewhere, such as by Claude: show both versions, lose neither
+          // Changed elsewhere, such as by an assistant: show both versions, lose neither
           const w = (await api('plan', {start: day, weeks: 1})).weeks[0], now = kind === 'week' ? w.text : w.days.find(x => x.date === day).text
           if (now.trim() === d.old.trim()) throw e
           d.text = now + '\n' + d.text; d.old = now

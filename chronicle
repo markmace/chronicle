@@ -10,9 +10,9 @@ case "${1:-}" in
     cat <<MSG
 
 Ready.
-  Page and Claude password:  $APP_PASSWORD
+  Password:                  $APP_PASSWORD
   Your page:                 https://app.$SITE
-  Claude connector URL:      https://app.$SITE/mcp
+  Address for assistants:    https://app.$SITE/mcp
   Apple account:             $SITE, user $CAL_USER, password $CAL_PASSWORD
 MSG
     if app python -c 'import sys; from chronicle.notes import Notes; sys.exit(not Notes().connected())'; then echo "  Notes:                     connected"; else repo="${NOTES_REMOTE#git@github.com:}"; cat <<MSG
@@ -47,7 +47,14 @@ keep = [x for x in lines if x.strip().rsplit(None, 1)[:1] != [os.environ["NAME"]
 open(p, "w").writelines(keep); print(f"Removed {len(lines) - len(keep)}")' ;;
   backup) app python -m chronicle.backup ;;
   restore) app python -m chronicle.backup restore ;;
-  sign-out-everywhere) app python -c 'from chronicle.auth import Auth; Auth().sign_out_everywhere()' && echo "Done. Claude and all browsers need to sign in again." ;;
+  sign-out-everywhere) app python -c 'from chronicle.auth import Auth; Auth().sign_out_everywhere()' && echo "Done. All assistants and browsers need to sign in again." ;;
+  allow-app)  # allow-app NAME ADDRESS   let another AI assistant sign in
+    [ $# -eq 3 ] || { echo 'Usage: ./chronicle allow-app "Name" https://its/callback/address' >&2; exit 1; }
+    app python -c 'import sys
+from chronicle.auth import allow_app
+from chronicle.config import UserError
+try: print("Allowed:", allow_app(*sys.argv[1:]))
+except UserError as e: sys.exit(str(e))' "$2" "$3" ;;
   logs) docker compose logs --tail 100 "${@:2}" ;;
-  *) echo 'Commands: info, add-calendar "Name", remove-calendar "Name", calendars, google KEYFILE "Name=account" ..., backup, restore, sign-out-everywhere, logs' ;;
+  *) echo 'Commands: info, add-calendar "Name", remove-calendar "Name", calendars, google KEYFILE "Name=account" ..., backup, restore, allow-app "Name" ADDRESS, sign-out-everywhere, logs' ;;
 esac

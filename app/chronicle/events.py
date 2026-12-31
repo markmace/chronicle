@@ -14,7 +14,7 @@ from .tasks import label, local, sort_key, tags_in
 
 
 def finish(e):
-    """Add what the page and Claude read. For whole days, end is the last day."""
+    """Add what the page and assistants read. For whole days, end is the last day."""
     begin, end = e["_start"], e["_end"]
     timed = isinstance(begin, datetime)
     return {**e, "start": begin.isoformat(), "end": (end if timed else max(begin, end - timedelta(days=1))).isoformat(),

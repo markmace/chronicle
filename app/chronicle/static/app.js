@@ -172,7 +172,7 @@ const dueOf = (day, clock) => day ? day + (clock ? 'T' + clock : '') : clock ? t
 // --- views ---
 const section = (title, rows, cls = '') => rows.length ? [el('h2', {className: cls}, title), ...rows] : []
 const unread = r => { $('notice').textContent = r.unreadable_calendars?.length ? "Couldn't read these calendars: " + r.unreadable_calendars.join(', ')
-  : !state.calendars.length ? 'No calendar is connected yet, so events are missing. Ask Claude how to connect one.' : '' }
+  : !state.calendars.length ? 'No calendar is connected yet, so events are missing. The README says how to connect one.' : '' }
 
 const plan = planScreen({el, api, act, toast, go, show, getState: () => state, taskRow, eventRow, attach})
 let typing
@@ -262,7 +262,7 @@ async function note(n, mine) {
       if (dirty()) timer = setTimeout(() => act(save), 1500)
     } catch (e) { status.textContent = 'Not saved'; throw e } finally { going = null }
   }
-  // Back on this page: show what changed elsewhere, such as by Claude
+  // Back on this page: show what changed elsewhere, such as by an assistant
   async function refresh() {
     if (dirty()) return save()
     const r = await api('note', {path: n.path})

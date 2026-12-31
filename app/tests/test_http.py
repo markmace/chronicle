@@ -38,7 +38,7 @@ def connect(web):
     r = web.get("/authorize", params={"client_id": client, "redirect_uri": CALLBACK, "response_type": "code", "code_challenge": challenge,
                                       "code_challenge_method": "S256", "state": "s1", "resource": f"{BASE}/mcp"})
     page = r.headers["location"]
-    assert "Claude" in web.get(page).text
+    assert "Let Claude read" in web.get(page).text
     assert web.post(page, data={"password": "wrong"}).status_code == 401
     r = web.post(page, data={"password": PASSWORD})
     back = r.headers["location"]
@@ -54,7 +54,7 @@ def call(web, token, method, params=None):
     return r
 
 
-def test_claude_can_connect_and_work(web):
+def test_an_assistant_can_connect_and_work(web):
     assert web.post("/mcp", json={}).status_code == 401
     meta = web.get("/.well-known/oauth-protected-resource/mcp").json()
     assert meta["resource"] == f"{BASE}/mcp"
@@ -69,10 +69,10 @@ def test_claude_can_connect_and_work(web):
     init = call(web, a, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
     assert init.status_code == 200 and "Apple Reminders" in init.json()["result"]["instructions"]
     assert len(call(web, a, "tools/list").json()["result"]["tools"]) == 30
-    r = call(web, a, "tools/call", {"name": "add_reminders", "arguments": {"reminders": [{"title": "From Claude", "due": "2027-01-04T09:00"}]}}).json()["result"]
+    r = call(web, a, "tools/call", {"name": "add_reminders", "arguments": {"reminders": [{"title": "From an assistant", "due": "2027-01-04T09:00"}]}}).json()["result"]
     assert not r.get("isError")
-    found = json.loads(call(web, a, "tools/call", {"name": "find", "arguments": {"text": "from claude"}}).json()["result"]["content"][0]["text"])
-    assert found["tasks"][0]["title"] == "From Claude"
+    found = json.loads(call(web, a, "tools/call", {"name": "find", "arguments": {"text": "from an assistant"}}).json()["result"]["content"][0]["text"])
+    assert found["tasks"][0]["title"] == "From an assistant"
     bad = call(web, a, "tools/call", {"name": "update_reminder", "arguments": {"id": "nope", "title": "x"}}).json()["result"]
     assert bad["isError"] and "No reminder with the id" in bad["content"][0]["text"]
     new = web.post("/token", data={"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"], "client_id": client}).raise_for_status().json()
@@ -80,10 +80,29 @@ def test_claude_can_connect_and_work(web):
     assert web.post("/token", data={"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"], "client_id": client}).status_code == 400
 
 
-def test_only_claude_can_receive_a_sign_in(web):
+def test_only_allowed_assistants_can_receive_a_sign_in(web):
     assert register(web, "https://evil.example/cb").status_code == 400
     assert register(web, "https://claude.ai.evil.example/api/mcp/auth_callback").status_code == 400
     assert register(web, "http://localhost:4000/callback").status_code == 201
+    assert register(web, "https://chatgpt.com/connector/oauth/abc_1-2").status_code == 201
+    assert register(web, "https://chatgpt.com/connector_platform_oauth_redirect").status_code == 201
+    for bad in ("https://chatgpt.com/connector/oauth/../../evil", "https://chatgpt.com/connector/oauth/a?next=https://evil.example", "https://chatgpt.com.evil.example/connector/oauth/a",
+                "https://claude.ai@evil.example/api/mcp/auth_callback", "http://localhost.evil.example/cb", "http://chatgpt.com/connector/oauth/a"):
+        assert register(web, bad).status_code == 400, bad
+    # Of several addresses only the allowed ones are kept
+    r = web.post("/register", json={"client_name": "Claude", "redirect_uris": ["https://evil.example/cb", "http://127.0.0.1:33418/"], "token_endpoint_auth_method": "none"})
+    assert r.status_code == 201 and r.json()["redirect_uris"] == ["http://127.0.0.1:33418/"]
+
+
+def test_another_assistant_can_be_allowed(web):
+    from chronicle.auth import allow_app
+    from chronicle.config import UserError
+    allow_app("Helper", "https://helper.example/oauth/callback")
+    assert register(web, "https://helper.example/oauth/callback").status_code == 201
+    assert register(web, "https://helper.example/oauth/callback2").status_code == 400
+    for name, address in (("X", "http://helper.example/cb"), ("X", "helper.example"), ("", "https://helper.example/x"), ("X", "javascript:alert(1)")):
+        with pytest.raises(UserError):
+            allow_app(name, address)
 
 
 def test_page_needs_sign_in(web):

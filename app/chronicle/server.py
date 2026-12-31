@@ -1,4 +1,4 @@
-"""The web server: Claude's connector at /mcp, and the page at /."""
+"""The web server: the connector for AI assistants at /mcp, and the page at /."""
 import asyncio
 import functools
 import hashlib
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from . import backup, config
-from .auth import SCOPE, Auth, password_ok
+from .auth import SCOPE, Auth, password_ok, app_at
 from .config import UserError
 from .events import Events
 from .notes import Notes
@@ -343,16 +343,17 @@ async def connect(request):
     key = request.query_params.get("id", "")
     waiting = auth.waiting.get(key)
     if not waiting:
-        return sign_in_page("This sign-in has expired. Go back to Claude and connect again.", "Expired", status=400)
+        return sign_in_page("This sign-in has expired. Go back to your assistant and connect again.", "Expired", status=400)
     where = html.escape(waiting[1].redirect_uri.host or "")
-    text = f"Let Claude read and change your reminders and notes? You'll go back to <b>{where}</b>."
+    app = html.escape(app_at(waiting[1].redirect_uri) or "this assistant")
+    text = f"Let {app} read and change your calendar, reminders and notes? You'll go back to <b>{where}</b>."
     if request.method == "GET":
-        return sign_in_page(text, "Connect Claude")
+        return sign_in_page(text, "Connect")
     ok, _ = await check_password(request)
     if not ok:
-        return sign_in_page(text, "Connect Claude", "That password isn't right.", status=401)
+        return sign_in_page(text, "Connect", "That password isn't right.", status=401)
     target = auth.approve(key)
-    return secure(RedirectResponse(target, 302)) if target else sign_in_page("This sign-in has expired. Connect again from Claude.", "Expired", status=400)
+    return secure(RedirectResponse(target, 302)) if target else sign_in_page("This sign-in has expired. Connect again from your assistant.", "Expired", status=400)
 
 
 @mcp.custom_route("/", ["GET"])
@@ -462,7 +463,7 @@ async def logout(request):
 
 app = mcp.streamable_http_app(
     stateless_http=True, json_response=True, host="0.0.0.0",
-    transport_security=TransportSecuritySettings(allowed_hosts=[HOST], allowed_origins=[config.BASE_URL, "https://claude.ai", "https://claude.com"]))
+    transport_security=TransportSecuritySettings(allowed_hosts=[HOST], allowed_origins=[config.BASE_URL, "https://claude.ai", "https://claude.com", "https://chatgpt.com"]))
 
 
 def main():

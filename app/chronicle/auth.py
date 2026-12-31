@@ -1,19 +1,23 @@
-"""Sign-in: one person, one password. Used by the web page and, through OAuth, by Claude."""
+"""Sign-in: one person, one password. Used by the web page and, through OAuth, by AI assistants."""
 import hashlib
 import hmac
+import re
 import secrets
 import time
 
 from mcp.server.auth.provider import (AccessToken, AuthorizationCode, AuthorizationParams, AuthorizeError,
                                       OAuthAuthorizationServerProvider, RefreshToken, RegistrationError, TokenError)
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from pydantic import AnyUrl
 
 from . import config
 from .config import JsonFile
 
 SCOPE = "chronicle"
 ACCESS, REFRESH, SESSION = 8 * 3600, 90 * 86400, 90 * 86400
-CLAUDE = {"https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"}
+# Where a sign-in may be sent. More can be added with "./chronicle allow-app"
+KNOWN = [("Claude", r"https://claude\.(ai|com)/api/mcp/auth_callback"),
+         ("ChatGPT", r"https://chatgpt\.com/(connector_platform_oauth_redirect|connector/oauth/[\w-]+)")]
 
 
 def digest(token):
@@ -24,9 +28,28 @@ def password_ok(given):
     return bool(config.APP_PASSWORD) and hmac.compare_digest(given.strip().encode(), config.APP_PASSWORD.encode())
 
 
-def allowed_redirect(uri):
-    """Only Claude, or a program on the person's own computer (Claude Code), may receive a sign-in."""
-    return str(uri) in CLAUDE or (uri.scheme == "http" and uri.host in ("localhost", "127.0.0.1"))
+def app_at(uri):
+    """The name of the assistant that a sign-in would go to, or None if it may not have one. Never the name it gives itself."""
+    for name, pattern in KNOWN:
+        if re.fullmatch(pattern, str(uri)):
+            return name
+    if uri.scheme == "http" and uri.host in ("localhost", "127.0.0.1", "[::1]"):
+        return "an app on this computer"
+    return config.settings.load().get("apps", {}).get(str(uri))
+
+
+def allow_app(name, address):
+    """Let one more assistant sign in. Only this exact address will do."""
+    try:
+        uri = AnyUrl(address.strip())
+    except ValueError:
+        uri = None
+    if not name.strip() or uri is None or uri.scheme in ("http", "javascript", "data", "file"):
+        raise config.UserError("Give a name and the assistant's full callback address, such as https://example.com/oauth/callback")
+    with config.settings.lock:
+        s = config.settings.load()
+        config.settings.save({**s, "apps": {**s.get("apps", {}), str(uri): name.strip()}})
+    return str(uri)
 
 
 class Auth(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken, AccessToken]):
@@ -58,15 +81,17 @@ class Auth(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken, Acc
     def end_session(self, token):
         self._edit(lambda d: d["sessions"].pop(digest(token), None))
 
-    # --- OAuth for Claude ---
+    # --- OAuth for assistants ---
 
     async def get_client(self, client_id):
         c = self.file.load()["clients"].get(client_id)
         return OAuthClientInformationFull.model_validate(c) if c else None
 
     async def register_client(self, client_info):
-        if not client_info.redirect_uris or not all(allowed_redirect(u) for u in client_info.redirect_uris):
-            raise RegistrationError("invalid_redirect_uri", "Only Claude can connect to this server.")
+        # Some list several addresses. Keep those that are allowed
+        client_info.redirect_uris = [u for u in client_info.redirect_uris or [] if app_at(u)]
+        if not client_info.redirect_uris:
+            raise RegistrationError("invalid_redirect_uri", "This assistant isn't allowed yet. See allow-app in the README.")
 
         def change(d):
             # Anyone can register, so keep the list short: drop the oldest that never signed in
@@ -78,8 +103,8 @@ class Auth(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken, Acc
         self._edit(change)
 
     async def authorize(self, client, params: AuthorizationParams):
-        if not allowed_redirect(params.redirect_uri):
-            raise AuthorizeError("invalid_request", "Only Claude can connect to this server.")
+        if not app_at(params.redirect_uri):
+            raise AuthorizeError("invalid_request", "This assistant isn't allowed yet. See allow-app in the README.")
         now = time.time()
         self.waiting = {k: v for k, v in list(self.waiting.items())[-100:] if v[2] > now}
         key = secrets.token_urlsafe(24)
