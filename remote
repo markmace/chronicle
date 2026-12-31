@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Runs on your own computer. "remote push" installs the newest version on the server;
+# anything else, such as "remote logs" or "remote info", is passed to the helper there.
+set -euo pipefail
+: "${CHRONICLE_HOST:?Set CHRONICLE_HOST, such as root@203.0.113.5}"
+main() {
+  local here; here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  if [ "${1:-push}" = push ]; then
+    git -C "$here" pull -q --ff-only
+    echo "Installing: $(git -C "$here" log -1 --format='%s (%cr)' -- .)"
+    git -C "$here" archive --prefix=chronicle/ HEAD | ssh "$CHRONICLE_HOST" tar x
+    ssh -t "$CHRONICLE_HOST" ./chronicle/setup.sh
+  else
+    ssh -t "$CHRONICLE_HOST" "./chronicle/chronicle$(printf ' %q' "$@")"
+  fi
+}
+main "$@"; exit

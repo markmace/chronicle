@@ -1,0 +1,21 @@
+[server]
+hosts = 0.0.0.0:5232
+max_connections = 20
+
+[auth]
+type = htpasswd
+htpasswd_filename = /etc/radicale/users
+htpasswd_encryption = autodetect
+# Seconds to wait after a wrong password
+delay = 3
+
+[rights]
+# Each user can only see their own data
+type = owner_only
+
+[storage]
+filesystem_folder = /var/lib/radicale/collections
+
+[web]
+# No admin web page: nothing extra exposed
+type = none

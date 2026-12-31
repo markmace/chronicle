@@ -1,0 +1,14 @@
+# Apple devices
+{$SITE} {
+	redir /.well-known/caldav / 301
+	reverse_proxy radicale:5232
+}
+
+# The page, and Claude's connector
+app.{$SITE} {
+	encode
+	request_body {
+		max_size 5MB
+	}
+	reverse_proxy app:8000
+}

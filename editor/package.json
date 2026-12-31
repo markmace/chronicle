@@ -1,0 +1,18 @@
+{
+  "name": "chronicle-editor",
+  "private": true,
+  "description": "The note editor. After a change here: npm ci && npm run build, then commit ../app/chronicle/static/editor.js",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild editor.js --bundle --minify --format=esm --target=safari16 --legal-comments=eof --outfile=../app/chronicle/static/editor.js"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "esbuild": "0.28.2"
+  }
+}

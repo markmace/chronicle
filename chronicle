@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Everyday commands. Run ./chronicle with no words for the list.
+set -euo pipefail
+from="$PWD"  # where file names given to a command are looked up
+cd "$(dirname "$(readlink -f "$0")")"
+. ./.env
+app() { docker compose exec -T app "$@"; }
+case "${1:-}" in
+  info)
+    cat <<MSG
+
+Ready.
+  Page and Claude password:  $APP_PASSWORD
+  Your page:                 https://app.$SITE
+  Claude connector URL:      https://app.$SITE/mcp
+  Apple account:             $SITE, user $CAL_USER, password $CAL_PASSWORD
+MSG
+    if app python -c 'import sys; from chronicle.notes import Notes; sys.exit(not Notes().connected())'; then echo "  Notes:                     connected"; else repo="${NOTES_REMOTE#git@github.com:}"; cat <<MSG
+
+Notes and backups are not connected yet. Add this key at
+https://github.com/${repo%.git}/settings/keys/new and tick "Allow write access":
+
+$(cat keys/notes.pub)
+
+Then run:  ./chronicle backup
+MSG
+    fi ;;
+  add-calendar)
+    [ -n "${2:-}" ] || { echo 'Usage: ./chronicle add-calendar "Name"' >&2; exit 1; }
+    read -rsp "Paste the calendar's secret iCal address (it stays hidden): " url; echo
+    case "$url" in https://*) ;; *) echo "That should start with https://" >&2; exit 1 ;; esac
+    printf '%s  %s\n' "$2" "$url" >> config/calendars.txt
+    app python -c 'from datetime import date; from chronicle.events import Events; e, bad = Events().between(date.today(), 30); print(f"{len(e)} events in the next 30 days." + (f" Could not read: {bad}" if bad else ""))' ;;
+  google)  # google KEYFILE NAME=CALENDAR_ID...   connect Google calendars for reading and changing
+    [ $# -ge 3 ] || { echo 'Usage: ./chronicle google KEYFILE "Name=account@gmail.com" ...' >&2; exit 1; }
+    key="$2"; [[ "$key" = /* ]] || key="$from/$key"
+    [ -f "$key" ] || { echo "There is no file $key" >&2; exit 1; }
+    [ "$key" -ef keys/google.json ] || mv "$key" keys/google.json
+    chown 1000:1000 keys/google.json; chmod 600 keys/google.json
+    app python -m chronicle.connect "${@:3}" > config/new.tmp || { rm -f config/new.tmp; exit 1; }
+    cat config/new.tmp > config/calendars.txt; rm config/new.tmp ;;
+  calendars) sed -n 's/^\([^#].*[^ ]\) *\(https\|google\):.*/\1/p' config/calendars.txt ;;
+  remove-calendar)
+    NAME="${2:?Usage: ./chronicle remove-calendar NAME}" python3 -c 'import os
+p = "config/calendars.txt"; lines = open(p).readlines()
+keep = [x for x in lines if x.strip().rsplit(None, 1)[:1] != [os.environ["NAME"]]]
+open(p, "w").writelines(keep); print(f"Removed {len(lines) - len(keep)}")' ;;
+  backup) app python -m chronicle.backup ;;
+  restore) app python -m chronicle.backup restore ;;
+  sign-out-everywhere) app python -c 'from chronicle.auth import Auth; Auth().sign_out_everywhere()' && echo "Done. Claude and all browsers need to sign in again." ;;
+  logs) docker compose logs --tail 100 "${@:2}" ;;
+  *) echo 'Commands: info, add-calendar "Name", remove-calendar "Name", calendars, google KEYFILE "Name=account" ..., backup, restore, sign-out-everywhere, logs' ;;
+esac

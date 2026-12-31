@@ -1,0 +1,49 @@
+name: chronicle
+services:
+  radicale:
+    image: kozea/radicale:stable
+    restart: unless-stopped
+    volumes:
+      - ./config/config:/etc/radicale/config:ro
+      - ./config/users:/etc/radicale/users:ro
+      - calendar:/var/lib/radicale
+
+  app:
+    build: ./app
+    restart: unless-stopped
+    environment:
+      BASE_URL: https://app.${SITE:?run ./setup.sh first}
+      APP_PASSWORD: ${APP_PASSWORD:?run ./setup.sh first}
+      CAL_USER: ${CAL_USER}
+      CAL_PASSWORD: ${CAL_PASSWORD}
+      NOTES_REMOTE: ${NOTES_REMOTE}
+      HOME_TZ: ${HOME_TZ:-America/New_York}
+      GOOGLE_KEY: /keys/google.json
+      CALENDARS_FILE: /config/calendars.txt
+      GIT_SSH_COMMAND: ssh -i /keys/notes -o IdentitiesOnly=yes -o UserKnownHostsFile=/keys/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=15
+    volumes:
+      - app:/data
+      - ./keys:/keys:ro
+      - ./config/calendars.txt:/config/calendars.txt:ro
+    depends_on:
+      - radicale
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE: ${SITE}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      - radicale
+      - app
+
+volumes:
+  calendar:
+  app:
+  caddy:

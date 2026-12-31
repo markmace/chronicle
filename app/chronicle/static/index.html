@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="chronicle" data-nonce="NONCE" data-editor="EDITOR">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chronicle</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131416" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/static/manifest.json" crossorigin="use-credentials">
+<link rel="icon" href="/static/icon.svg">
+<link rel="apple-touch-icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav aria-label="Views">
+  <header><strong>Chronicle</strong><button id="new" aria-label="Add a reminder or event" title="Add (N)"></button></header>
+  <div id="tabs"></div>
+  <footer><button id="keys" aria-label="Shortcuts and sign out" title="Shortcuts and sign out">?</button><form id="logout" method="post" action="/logout" hidden></form></footer>
+</nav>
+<main>
+  <div id="notice" role="status"></div>
+  <div id="view"></div>
+</main>
+<button id="fab" class="primary" aria-label="Add a reminder or event"></button>
+<dialog id="adding" aria-label="Add a reminder or event">
+  <form id="add" autocomplete="off">
+    <input id="add-title" aria-label="New reminder" placeholder="Add a reminder" enterkeyhint="done" required>
+    <div class="bits" id="add-days" role="group" aria-label="Quick dates"></div>
+    <div id="add-more">
+      <input id="add-day" type="date" aria-label="Date"><input id="add-time" type="time" aria-label="Time"><select id="add-list" aria-label="List"></select>
+    </div>
+    <div class="ends"><button type="button" id="add-event" hidden>New event…</button><button class="primary">Add</button></div>
+  </form>
+</dialog>
+<dialog id="edit"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>
